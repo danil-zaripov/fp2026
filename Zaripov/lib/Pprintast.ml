@@ -68,7 +68,7 @@ let pp =
         | [] -> ()
       in
       helper decl_lst;
-      Format.fprintf fmt " %a" pp following_expr
+      Format.fprintf fmt "in %a" pp following_expr
   in
   pp
 ;;

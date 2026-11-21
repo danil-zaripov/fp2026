@@ -96,3 +96,36 @@ let%test "match simple" =
     false
   | _ -> false
 ;;
+
+let%test "listsum" =
+  let program =
+    "type lst = Cons of 2 | Nil of 0 in let rec sum = fun lst -> match lst with | Cons \
+     (x, xs) -> x + sum xs | Nil -> 0 in sum (Cons(1, Cons(2, Cons(3, Nil()))))"
+  in
+  let instrs = straight_to_instrs program in
+  match eval instrs with
+  | Result.Ok (Const 6) -> true
+  | Result.Ok _ -> false
+  | Result.Error msg ->
+    Format.eprintf "%s" msg;
+    false
+;;
+
+let%test "listmap" =
+  let program =
+    "type lst = Cons of 2 | Nil of 0 in let rec map = fun f -> fun lst -> match lst with \
+     | Cons (x, xs) -> Cons (f x, map f xs) | Nil() -> Nil() in let fst = fun lst -> \
+     match lst with | Cons (x, xs) -> x in let mylst = Cons(1, Cons(2, Cons(3, Nil()))) \
+     in let addone = fun x -> x + 1 in fst (map addone mylst)"
+  in
+  Format.eprintf "%a" Pprintast.pp (Parser.parse program |> Result.get_ok);
+  let instrs = straight_to_instrs program in
+  match eval instrs with
+  | Result.Ok (Const 2) -> true
+  | Result.Ok x ->
+    Format.eprintf "%s" (show_instr x);
+    false
+  | Result.Error msg ->
+    Format.eprintf "%s" msg;
+    false
+;;

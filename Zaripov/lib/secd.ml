@@ -119,9 +119,9 @@ let rec eval1 (ins, env, stack) =
     eval ((if x <> 0 then then_expr else else_expr) @ ins) env stack
   | (Constr (_, _) as x) :: ins, env, stack -> eval ins env (Atom x :: stack)
   | CheckConstrId id :: ins, env, (Atom (Constr (constr_id, _)) as x) :: stack ->
-    eval ins env (Atom (Const (if id = constr_id then 1 else 0)) :: x :: stack)
+    eval ins env (Atom (Const (if id = constr_id then 1 else 0)) :: stack)
   | GetConstrField field_idx :: ins, env, (Atom (Constr (_, fields)) as x) :: stack ->
-    eval ins env (Atom (List.nth fields field_idx) :: x :: stack)
+    eval ins env (Atom (List.nth fields field_idx) :: stack)
   | Err :: _, _, _ -> Error "Error: reached end of match branches."
   | _ -> Error "Unreachable by design"
 
