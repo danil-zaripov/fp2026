@@ -64,7 +64,7 @@ let pp =
         | (constr_name, arity) :: x' :: xs ->
           Format.fprintf fmt "%s of %d | " constr_name arity;
           helper @@ (x' :: xs)
-        | (constr_name, arity) :: [] -> Format.fprintf fmt "%s of %d" constr_name arity
+        | (constr_name, arity) :: [] -> Format.fprintf fmt "%s of %d " constr_name arity
         | [] -> ()
       in
       helper decl_lst;

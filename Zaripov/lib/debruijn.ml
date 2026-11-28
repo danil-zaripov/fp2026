@@ -100,7 +100,7 @@ let to_debruijn ast =
       let* map = get in
       (match defaultWith (fun () -> StringMap.find_opt x map) (builtinMap x) with
        | Some x -> return @@ Var x
-       | _ -> fail (Format.sprintf "Undeclared name %s used" x))
+       | _ -> failwith (Format.sprintf "Undeclared name %s used" x))
     | Normal.Let (var, assign_part, in_part) ->
       let* assign_part = local Fun.id (helper assign_part) in
       let* in_part = local (promote var) (helper in_part) in

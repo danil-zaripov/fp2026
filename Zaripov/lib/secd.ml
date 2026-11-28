@@ -28,7 +28,8 @@ type instr =
   | Ineq
   | Or
   | And
-  | Constr of int * instr list
+  | Constr of int * int (** id, arguments count *)
+  | Adt of int * instr list
   | CheckConstrId of int
   | GetConstrField of int
   | If of instr list * instr list
@@ -63,7 +64,7 @@ let rec compile =
   | Debruijn.App (Var n, cond, [ then_expr; else_expr ]) when n = bIf ->
     compile cond @ [ If (compile then_expr, compile else_expr) ]
   | Debruijn.App (Var n, Debruijn.Const id, args) when n = bConstr ->
-    [ Constr (id, List.concat_map compile args) ]
+    List.concat_map compile (List.rev args) @ [ Constr (id, List.length args) ]
   | Debruijn.App (Var n, value, [ Const id ]) when n = bCheckConstrId ->
     compile value @ [ CheckConstrId id ]
   | Debruijn.App (Var n, value, [ Const field_idx ]) when n = bGetField ->
@@ -117,10 +118,14 @@ let rec eval1 (ins, env, stack) =
     eval ins env (Atom (Const (if y <> 0 && x <> 0 then 1 else 0)) :: stack)
   | If (then_expr, else_expr) :: ins, env, Atom (Const x) :: stack ->
     eval ((if x <> 0 then then_expr else else_expr) @ ins) env stack
-  | (Constr (_, _) as x) :: ins, env, stack -> eval ins env (Atom x :: stack)
-  | CheckConstrId id :: ins, env, (Atom (Constr (constr_id, _)) as x) :: stack ->
+  | Constr (id, cnt) :: ins, env, stack ->
+    let args, new_stack =
+      List.take cnt stack |> List.map (fun (Atom x) -> x), List.drop cnt stack
+    in
+    eval ins env (Atom (Adt (id, args)) :: new_stack)
+  | CheckConstrId id :: ins, env, (Atom (Adt (constr_id, _)) as x) :: stack ->
     eval ins env (Atom (Const (if id = constr_id then 1 else 0)) :: stack)
-  | GetConstrField field_idx :: ins, env, (Atom (Constr (_, fields)) as x) :: stack ->
+  | GetConstrField field_idx :: ins, env, (Atom (Adt (_, fields)) as x) :: stack ->
     eval ins env (Atom (List.nth fields field_idx) :: stack)
   | Err :: _, _, _ -> Error "Error: reached end of match branches."
   | _ -> Error "Unreachable by design"
