@@ -106,3 +106,30 @@ let%test "fib" =
            ] )) -> true
   | _ -> false
 ;;
+
+let%test "typedecl" =
+  match parse "type lst = Cons of 2 | Nil of 0 in 0" with
+  | Result.Ok (Ast.Typedecl ("lst", [ ("Cons", 2); ("Nil", 0) ], _)) -> true
+  | _ -> false
+;;
+
+let%test "match" =
+  match parse "match x with | Some(x) -> 1 | None -> 0" with
+  | Result.Ok
+      (Ast.Match
+         ( Ast.Var "x"
+         , [ (Ast.PConstr ("Some", [ Ast.PValueName "x" ]), Ast.Const 1)
+           ; (Ast.PConstr ("None", []), Ast.Const 0)
+           ] )) -> true
+  | _ -> false
+;;
+
+let%test "constr" =
+  match parse "type list = Cons of 2 | Nil of 0 in Cons(1, Nil())" with
+  | Result.Ok
+      (Ast.Typedecl
+         ( "list"
+         , [ ("Cons", 2); ("Nil", 0) ]
+         , Ast.Constr ("Cons", [ Ast.Const 1; Ast.Constr ("Nil", []) ]) )) -> true
+  | _ -> false
+;;
