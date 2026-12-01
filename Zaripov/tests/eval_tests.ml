@@ -80,3 +80,69 @@ let%test "fact" =
     false
   | _ -> false
 ;;
+
+let%test "match simple" =
+  match
+    "type lst = Cons of 2 | Nil of 0 in match Cons(1, Nil ()) with | Cons (x, _) -> x"
+    |> straight_to_instrs
+    |> eval
+  with
+  | Result.Ok (Const 1) -> true
+  | Result.Ok x ->
+    Format.eprintf "%s" (show_instr x);
+    false
+  | Result.Error msg ->
+    Format.eprintf "%s" msg;
+    false
+;;
+
+let%test "listsum" =
+  let program =
+    "type lst = Cons of 2 | Nil of 0 in let rec sum = fun lst -> match lst with | Cons \
+     (x, xs) -> x + sum xs | Nil -> 0 in sum (Cons(1, Cons(2, Cons(3, Nil()))))"
+  in
+  let instrs = straight_to_instrs program in
+  match eval instrs with
+  | Result.Ok (Const 6) -> true
+  | Result.Ok _ -> false
+  | Result.Error msg ->
+    Format.eprintf "%s" msg;
+    false
+;;
+
+let%test "listmap" =
+  let program =
+    "type lst = Cons of 2 | Nil of 0 in let rec map = fun f -> fun lst -> match lst with \
+     | Cons (x, xs) -> Cons (f x, map f xs) | Nil() -> Nil()  in let mylst = Cons(1, \
+     Cons(2, Cons(3, Nil()))) in let sqr = fun x -> x * x in let newlst = map sqr mylst \
+     in match newlst with | Cons (x, Cons(y, Cons (z, _))) -> z"
+  in
+  let instrs = straight_to_instrs program in
+  match eval instrs with
+  | Result.Ok (Const 9) -> true
+  | Result.Ok x ->
+    Format.eprintf "%s" (show_instr x);
+    false
+  | Result.Error msg ->
+    Format.eprintf "%s" msg;
+    false
+;;
+
+let%test "listfold" =
+  let program =
+    "type lst = Cons of 2 | Nil of 0 in let rec map = fun f -> fun lst -> match lst with \
+     | Cons (x, xs) -> Cons (f x, map f xs) | Nil() -> Nil() in let mylst = Cons(1, \
+     Cons(2, Cons(3, Nil()))) in let rec fold = fun folder -> fun st -> fun lst -> match \
+     lst with | Cons(x, xs) -> let newst = folder st x in fold folder newst xs | Nil() \
+     -> st in let add = fun x -> fun y -> x + y in let sum = fold add 0 in sum mylst"
+  in
+  let instrs = straight_to_instrs program in
+  match eval instrs with
+  | Result.Ok (Const 6) -> true
+  | Result.Ok x ->
+    Format.eprintf "%s" (show_instr x);
+    false
+  | Result.Error msg ->
+    Format.eprintf "%s" msg;
+    false
+;;
