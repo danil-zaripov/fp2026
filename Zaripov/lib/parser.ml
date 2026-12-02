@@ -235,10 +235,6 @@ let binop expr =
 
 let parse_expr = fix binop
 
-type error = [ `Parsing_error of string ]
+type error = string
 
-let parse str =
-  match Angstrom.parse_string parse_expr ~consume:Angstrom.Consume.All str with
-  | Result.Ok x -> Result.Ok x
-  | Error er -> Result.Error (`Parsing_error er)
-;;
+let parse str = Angstrom.parse_string parse_expr ~consume:Angstrom.Consume.All str

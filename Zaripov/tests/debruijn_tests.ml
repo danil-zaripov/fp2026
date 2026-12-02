@@ -10,7 +10,8 @@ open Lambda_lib
 open Debruijn
 
 let straight_to_debruijn s =
-  Parser.parse s |> Stdlib.Result.get_ok |> Normal.lower |> to_debruijn |> Result.get_ok
+  let ( >>= ) = Result.bind in
+  Parser.parse s >>= Normal.lower >>= to_debruijn |> Result.get_ok'
 ;;
 
 let%test _ =

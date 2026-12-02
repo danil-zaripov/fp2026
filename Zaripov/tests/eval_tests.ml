@@ -10,15 +10,8 @@ open Lambda_lib
 open Secd
 
 let straight_to_instrs s =
-  let instrs =
-    Parser.parse s
-    |> Result.get_ok
-    |> Normal.lower
-    |> Debruijn.to_debruijn
-    |> Result.get_ok
-    |> compile
-  in
-  instrs
+  let ( >>= ) = Result.bind in
+  Parser.parse s >>= Normal.lower >>= Debruijn.to_debruijn |> Result.get_ok' |> compile
 ;;
 
 let straight_to_eval = Fun.compose Result.get_ok (Fun.compose eval straight_to_instrs)

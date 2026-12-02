@@ -9,7 +9,7 @@
 open Lambda_lib
 open Normal
 
-let straight_to_lower s = Parser.parse s |> Result.get_ok |> lower
+let straight_to_lower s = Parser.parse s |> Result.get_ok' |> lower |> Result.get_ok'
 
 let%test _ =
   match straight_to_lower "let rec fac = fun n -> mul n (fac (dec n)) in fac 5" with
@@ -27,7 +27,7 @@ let%test _ =
                       , [ App (Var "#fac", App (Var "dec", Var "n", []), []) ] ) ) )
           , [] )
       , App (Var "fac", Const 5, []) )
-    when x = lower z_combinator -> true
+    when x = (lower z_combinator |> Result.get_ok') -> true
   | x ->
     Format.eprintf "%s" (show_lowered x);
     false
