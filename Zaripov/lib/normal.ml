@@ -26,40 +26,43 @@ let with_modified_recs f env = { env with recs = f env.recs }
 let with_modified_constrs f env = { env with constrs = f env.constrs }
 let get_new_constr_id env = StringMap.cardinal env.constrs
 
-module State = struct
-  type 'a t = env -> 'a * env
+type error = string
 
-  let return (x : 'a) : 'a t = fun env -> x, env
-  let pure = return
+module Basis = struct
+  type 'a t = env -> ('a * env, error) result
 
-  let bind (m : 'a t) (f : 'a -> 'b t) : 'b t =
-    fun env ->
-    let v, env' = m env in
-    f v env'
+  let return (x : 'a) : 'a t = fun env -> Ok (x, env)
+
+  let bind (m : 'a t) ~(f : 'a -> 'b t) : 'b t =
+    fun env -> Result.bind (m env) (fun (x, env') -> (f x) env')
   ;;
+end
 
-  let ( >>= ) = bind
-  let ( let* ) = bind
-  let ( >> ) x y = bind x (fun _ -> y)
-  let get : env t = fun env -> env, env
-  let put new_env : unit t = fun _ -> (), new_env
-  let change f : unit t = fun env -> (), f env
+module State = struct
+  type 'a t = env -> ('a * env, string) result
+
+  include Stdune.Monad.Make (Basis)
+
+  let get : env t = fun env -> Result.Ok (env, env)
+  let put new_env : unit t = fun _ -> Result.Ok ((), new_env)
+  let change f : unit t = fun env -> Result.Ok ((), f env)
 
   let fresh_name =
     fun env ->
-    ( Format.sprintf "$%d" env.fresh_name_cnt
-    , { env with fresh_name_cnt = env.fresh_name_cnt + 1 } )
+    Result.Ok
+      ( Format.sprintf "$%d" env.fresh_name_cnt
+      , { env with fresh_name_cnt = env.fresh_name_cnt + 1 } )
   ;;
 
   let local (change : env -> env) (m : 'a t) : 'a t =
-    fun env ->
-    let ret, _ = Fun.compose m change env in
-    ret, env
+    fun env -> Result.map (fun (ret, _) -> ret, env) (m (change env))
   ;;
 
-  let run ((x, _) : 'a * env) = x
+  let run = Result.map (fun (x, _) -> x)
+  let fail (msg : string) = fun _ -> Error msg
 
   let rec mapM (f : 'a -> 'b t) (lst : 'a list) =
+    let open O in
     match lst with
     | [] -> return []
     | x :: xs ->
@@ -99,6 +102,7 @@ let z_combinator =
 
 let lower ast =
   let open State in
+  let open O in
   let check_constr_id id value = App (Var check_constr_id_name, value, [ Const id ]) in
   let get_field value index = App (Var get_field_name, value, [ Const index ]) in
   let if_lowered cond then_expr else_expr =
@@ -144,40 +148,37 @@ let lower ast =
     | Ast.If (cond, then_part, else_part) -> lower_if cond then_part else_part
     | Ast.Typedecl (_, [], following_expr) -> helper following_expr
     | Ast.Typedecl (name, (constr_name, arity) :: tl_contrs, f_expr) ->
+      (* shadowing in case it is already defined*)
       let* env = get in
-      if env.constrs |> StringMap.mem constr_name
-      then failwith "TODO: Redefinition?"
-      else (
-        let id = get_new_constr_id env in
-        change (with_modified_constrs (StringMap.add constr_name (id, arity)))
-        >>
-        let* following_expr = helper @@ Ast.Typedecl (name, tl_contrs, f_expr) in
-        let int_parameters = List.init arity Fun.id |> List.map string_of_int in
-        let* apply_constr_fun =
-          multi_arg_function_decl
-            int_parameters
-            (Ast.App
-               ( Ast.Var constructing_fun_name
-               , Ast.Const id
-               , List.map (fun i -> Ast.Var i) int_parameters ))
-        in
-        return @@ Let (constr_name, apply_constr_fun, following_expr))
+      let id = get_new_constr_id env in
+      change (with_modified_constrs (StringMap.add constr_name (id, arity)))
+      >>>
+      let* following_expr = helper @@ Ast.Typedecl (name, tl_contrs, f_expr) in
+      let int_parameters = List.init arity Fun.id |> List.map string_of_int in
+      let* apply_constr_fun =
+        multi_arg_function_decl
+          int_parameters
+          (Ast.App
+             ( Ast.Var constructing_fun_name
+             , Ast.Const id
+             , List.map (fun i -> Ast.Var i) int_parameters ))
+      in
+      return @@ Let (constr_name, apply_constr_fun, following_expr)
     | Ast.Constr (name, args) ->
       let* env = get in
       (match StringMap.find_opt name env.constrs with
-       | None -> failwith "TODO: Undefined?"
+       | None -> fail @@ "Undefined constructor used: " ^ name
        | Some (_, arity) when List.length args <> arity ->
-         failwith "TODO: Arity mismatch?"
+         fail
+         @@ Format.sprintf
+              "Arity mismatch for constructor %s: expected %d, found %d"
+              name
+              arity
+              (List.length args)
        | Some (id, _) ->
          let* lst = mapM helper args in
          return @@ App (Var constructing_fun_name, Const id, lst))
     | Ast.Match (mexpr, branches) ->
-      (*
-          let #1 = mexpr in #match #1 pat fallback
-            where fallback =
-              #match #1 pat2 fallback2
-                where fallback2 = #err
-        *)
       let* env = get in
       let* mexpr = helper mexpr in
       let rec lower_pattern value success failure = function
@@ -193,9 +194,14 @@ let lower ast =
               return @@ Let (field_name, get_field value index, fields)
           in
           (match StringMap.find_opt constr_name env.constrs with
-           | None -> failwith "TODO: Undefined?"
+           | None -> fail @@ "Undefined constructor pattern used: " ^ constr_name
            | Some (_, arity) when List.length args <> arity ->
-             failwith "TODO: Arity mismatch"
+             fail
+             @@ Format.sprintf
+                  "Arity mismatch for constructor pattern %s: expected %d, found %d"
+                  constr_name
+                  arity
+                  (List.length args)
            | Some (id, _) ->
              let* fields = lower_fields value 0 success args in
              return @@ if_lowered (check_constr_id id value) fields failure)

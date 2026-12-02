@@ -6,7 +6,7 @@
 
 [@@@ocaml.text "/*"]
 
-type error = [ `Parsing_error of string ]
+type error = string
 
 (** Main entry of parser *)
-val parse : string -> (Ast.name Ast.t, [> error ]) result
+val parse : string -> (Ast.name Ast.t, error) result
