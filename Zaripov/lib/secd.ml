@@ -131,6 +131,8 @@ and eval code env stack =
     Result.bind (eval1 code env stack) (fun (code, env, stack) -> eval code env stack)
 ;;
 
+type error = string
+
 let eval code =
   match eval code [] [] with
   | Ok (_, _, v :: _) -> Ok v
