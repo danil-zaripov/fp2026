@@ -10,16 +10,16 @@
 
 (maintainers "Danil Zaripov <danilzaripov@yahoo.com>")
 
-(bug_reports "https://github.com/Kakadu/fp25")
+(bug_reports "https://sourcecraft.dev/kakadu/fp2026")
 
-(homepage "https://github.com/Kakadu/fp25")
+(homepage "https://sourcecraft.dev/kakadu/fp2026")
 
 (package
- (name Zaripov) ; FIXME and regenerate .opam file using 'dune build @install'
- (synopsis "FIXME An interpreter for language")
+ (name Zaripov) ;
+ (synopsis "An interpreter for natural languages")
  (description
-  "FIXME. A longer description, for example, which are the most interesing features being supported, etc.")
- (documentation "https://kakadu.github.io/fp25/docs/Lambda")
+  "An interpreter for natural languages")
+ (documentation "https://sourcecraft.dev/kakadu/fp2026")
  (version 0.1)
  (depends
   (dune
