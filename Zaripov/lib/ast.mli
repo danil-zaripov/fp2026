@@ -15,7 +15,6 @@ type 'name pattern =
 
 type 'name match_branch = 'name pattern * 'name t
 
-(** The main type for our AST (дерева абстрактного синтаксиса) *)
 and 'name t =
   | Var of 'name (** Variable [x] *)
   | Abs of 'name * 'name t (** Abstraction [λx.t] *)
@@ -29,7 +28,4 @@ and 'name t =
   | Match of 'name t * 'name match_branch list (** Match expression *)
   | Constr of 'name * 'name t list (** Constructor expression *)
 
-(** In type definition above the 3rd constructor is intentionally without documentation
-    to test linter *)
 type expr = name t
-(* Application [f g ] *)

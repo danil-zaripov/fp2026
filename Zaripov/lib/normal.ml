@@ -79,20 +79,21 @@ let ( <|> ) x def =
 ;;
 
 let added_garbage = "#"
+let double_garbage = added_garbage ^ added_garbage (* for builtin functions *)
 let recVar var = added_garbage ^ var
-let if_check_name = added_garbage ^ "if"
-let constructing_fun_name = added_garbage ^ "constr"
-let check_constr_id_name = added_garbage ^ "check_constr_id"
-let get_field_name = added_garbage ^ "get_field"
-let err_name = added_garbage ^ "err"
+let if_check_name = double_garbage ^ "if"
+let constructing_fun_name = double_garbage ^ "constr"
+let check_constr_id_name = double_garbage ^ "check_constr_id"
+let get_field_name = double_garbage ^ "get_field"
+let err_name = double_garbage ^ "err"
 
 let z_combinator =
-  let addedGarbage = "^" in
+  let added_garbage = "^" in
   let rec mistify_vars = function
-    | Ast.Abs (x, t) -> Ast.Abs (addedGarbage ^ x, mistify_vars t)
+    | Ast.Abs (x, t) -> Ast.Abs (added_garbage ^ x, mistify_vars t)
     | Ast.App (l, r, lst) ->
       Ast.App (mistify_vars l, mistify_vars r, List.map mistify_vars lst)
-    | Ast.Var x -> Ast.Var (addedGarbage ^ x)
+    | Ast.Var x -> Ast.Var (added_garbage ^ x)
     | _ -> Ast.Var "#Unreachable"
   in
   Parser.parse "fun f -> (fun x -> f (fun v -> x x v)) (fun x -> f (fun v -> (x x v)))"

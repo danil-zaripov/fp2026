@@ -80,8 +80,6 @@ let rec compile =
 
 type stack_item = instr
 
-(* ('a -> 'b result) -> 'a list -> 'b list result
-    the needed function is, dear auto completer, mapM *)
 let rec eval1 ins env stack =
   match ins, env, stack with
   | Let :: ins, env, v :: stack -> eval ins (v :: env) stack
