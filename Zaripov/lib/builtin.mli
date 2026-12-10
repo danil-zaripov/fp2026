@@ -6,6 +6,8 @@
 
 [@@@ocaml.text "/*"]
 
+(** debruijn indices for builtin functions *)
+
 val bIf : int
 val bEq : int
 val bAdd : int
@@ -22,4 +24,6 @@ val bAnd : int
 val bConstr : int
 val bCheckConstrId : int
 val bGetField : int
+
+(** Errors. E.g. an unhandled case in match expression *)
 val bErr : int
