@@ -37,6 +37,12 @@ type instr =
   | Err
 [@@deriving show]
 
+type data =
+  | DClosure of instr list * data list (** closure code and environment *)
+  | DConstr of int * data list
+  | DConst of int
+[@@deriving show]
+
 let isBuiltinBinary n = n <= bEq && n > -100
 
 let getBuiltinInstr = function
@@ -78,46 +84,48 @@ let rec compile =
   | Debruijn.Const n -> [ Const n ]
 ;;
 
-type stack_item = instr
-
-let rec eval1 ins env stack =
+let rec eval1 ins (env : data list) stack =
   match ins, env, stack with
   | Let :: ins, env, v :: stack -> eval ins (v :: env) stack
   | Endlet :: ins, _ :: env, stack -> eval ins env stack
   | Access n :: ins, env, stack -> eval ins env (List.nth env n :: stack)
-  | Closure c_0 :: ins, env, stack -> eval ins env (Mem (c_0, env) :: stack)
-  | Apply :: ins, env, v :: Mem (c_0, e_0) :: stack ->
-    eval c_0 (v :: e_0) (Mem (ins, env) :: stack)
-  | Return :: _, _, v :: Mem (c_0, e_0) :: stack -> eval c_0 e_0 (v :: stack)
-  | Const n :: ins, env, stack -> eval ins env (Const n :: stack)
-  | Add :: ins, env, Const x :: Const y :: stack -> eval ins env (Const (y + x) :: stack)
-  | Sub :: ins, env, Const x :: Const y :: stack -> eval ins env (Const (y - x) :: stack)
-  | Mul :: ins, env, Const x :: Const y :: stack -> eval ins env (Const (y * x) :: stack)
-  | Div :: ins, env, Const x :: Const y :: stack -> eval ins env (Const (y / x) :: stack)
-  | Le :: ins, env, Const x :: Const y :: stack ->
-    eval ins env (Const (if y < x then 1 else 0) :: stack)
-  | Ge :: ins, env, Const x :: Const y :: stack ->
-    eval ins env (Const (if y > x then 1 else 0) :: stack)
-  | Leq :: ins, env, Const x :: Const y :: stack ->
-    eval ins env (Const (if y <= x then 1 else 0) :: stack)
-  | Geq :: ins, env, Const x :: Const y :: stack ->
-    eval ins env (Const (if y >= x then 1 else 0) :: stack)
-  | Ineq :: ins, env, Const x :: Const y :: stack ->
-    eval ins env (Const (if y <> x then 1 else 0) :: stack)
-  | Eq :: ins, env, Const x :: Const y :: stack ->
-    eval ins env (Const (if x = y then 1 else 0) :: stack)
-  | Or :: ins, env, Const x :: Const y :: stack ->
-    eval ins env (Const (if y <> 0 || x <> 0 then 1 else 0) :: stack)
-  | And :: ins, env, Const x :: Const y :: stack ->
-    eval ins env (Const (if y <> 0 && x <> 0 then 1 else 0) :: stack)
-  | If (then_expr, else_expr) :: ins, env, Const x :: stack ->
+  | Closure c_0 :: ins, env, stack -> eval ins env (DClosure (c_0, env) :: stack)
+  | Apply :: ins, env, v :: DClosure (c_0, e_0) :: stack ->
+    eval c_0 (v :: e_0) (DClosure (ins, env) :: stack)
+  | Return :: _, _, v :: DClosure (c_0, e_0) :: stack -> eval c_0 e_0 (v :: stack)
+  | Const n :: ins, env, stack -> eval ins env (DConst n :: stack)
+  | Add :: ins, env, DConst x :: DConst y :: stack ->
+    eval ins env (DConst (y + x) :: stack)
+  | Sub :: ins, env, DConst x :: DConst y :: stack ->
+    eval ins env (DConst (y - x) :: stack)
+  | Mul :: ins, env, DConst x :: DConst y :: stack ->
+    eval ins env (DConst (y * x) :: stack)
+  | Div :: ins, env, DConst x :: DConst y :: stack ->
+    eval ins env (DConst (y / x) :: stack)
+  | Le :: ins, env, DConst x :: DConst y :: stack ->
+    eval ins env (DConst (if y < x then 1 else 0) :: stack)
+  | Ge :: ins, env, DConst x :: DConst y :: stack ->
+    eval ins env (DConst (if y > x then 1 else 0) :: stack)
+  | Leq :: ins, env, DConst x :: DConst y :: stack ->
+    eval ins env (DConst (if y <= x then 1 else 0) :: stack)
+  | Geq :: ins, env, DConst x :: DConst y :: stack ->
+    eval ins env (DConst (if y >= x then 1 else 0) :: stack)
+  | Ineq :: ins, env, DConst x :: DConst y :: stack ->
+    eval ins env (DConst (if y <> x then 1 else 0) :: stack)
+  | Eq :: ins, env, DConst x :: DConst y :: stack ->
+    eval ins env (DConst (if x = y then 1 else 0) :: stack)
+  | Or :: ins, env, DConst x :: DConst y :: stack ->
+    eval ins env (DConst (if y <> 0 || x <> 0 then 1 else 0) :: stack)
+  | And :: ins, env, DConst x :: DConst y :: stack ->
+    eval ins env (DConst (if y <> 0 && x <> 0 then 1 else 0) :: stack)
+  | If (then_expr, else_expr) :: ins, env, DConst x :: stack ->
     eval ((if x <> 0 then then_expr else else_expr) @ ins) env stack
   | Constr (id, cnt) :: ins, env, stack ->
     let args, new_stack = List.take cnt stack, List.drop cnt stack in
-    eval ins env (Adt (id, args) :: new_stack)
-  | CheckConstrId id :: ins, env, Adt (constr_id, _) :: stack ->
-    eval ins env (Const (if id = constr_id then 1 else 0) :: stack)
-  | GetConstrField field_idx :: ins, env, Adt (_, fields) :: stack ->
+    eval ins env (DConstr (id, args) :: new_stack)
+  | CheckConstrId id :: ins, env, DConstr (constr_id, _) :: stack ->
+    eval ins env (DConst (if id = constr_id then 1 else 0) :: stack)
+  | GetConstrField field_idx :: ins, env, DConstr (_, fields) :: stack ->
     eval ins env (List.nth fields field_idx :: stack)
   | Err :: _, _, _ -> Error "Error: reached end of match branches."
   | _ -> Error "Unreachable by design"

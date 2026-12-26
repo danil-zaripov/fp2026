@@ -35,8 +35,14 @@ type instr =
   | Err
 [@@deriving show]
 
+type data =
+  | DClosure of instr list * data list (** closure code and environment *)
+  | DConstr of int * data list
+  | DConst of int
+[@@deriving show]
+
 val compile : Debruijn.de_bruijn -> instr list
 
 type error = string
 
-val eval : instr list -> (instr, error) result
+val eval : instr list -> (data, error) result
